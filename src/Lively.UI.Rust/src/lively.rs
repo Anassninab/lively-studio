@@ -111,13 +111,13 @@ pub fn type_category(t: i64) -> WpCategory {
 #[derive(Clone, Debug, Deserialize, Default)]
 #[serde(rename_all = "PascalCase", default)]
 struct RawLivelyInfo {
-    title: String,
-    desc: String,
-    author: String,
-    contact: String,
-    file_name: String,
-    thumbnail: String,
-    preview: String,
+    title: Option<String>,
+    desc: Option<String>,
+    author: Option<String>,
+    contact: Option<String>,
+    file_name: Option<String>,
+    thumbnail: Option<String>,
+    preview: Option<String>,
     #[serde(rename = "Type")]
     wp_type: Value,
 }
@@ -171,20 +171,28 @@ pub fn load_library(settings_dir: Option<&str>) -> Vec<WallpaperItem> {
                 continue;
             };
             let wp_type = info.wp_type.as_i64().unwrap_or(7);
+            let title_str = info.title.unwrap_or_default();
+            let desc_str = info.desc.unwrap_or_default();
+            let author_str = info.author.unwrap_or_default();
+            let contact_str = info.contact.unwrap_or_default();
+            let file_name_str = info.file_name.unwrap_or_default();
+            let thumb_str = info.thumbnail.unwrap_or_default();
+            let preview_str = info.preview.unwrap_or_default();
+
             let folder_name = wp_dir
                 .file_name()
                 .unwrap_or_default()
                 .to_string_lossy()
                 .to_string();
-            let file_path = if info.file_name.is_empty() {
+            let file_path = if file_name_str.is_empty() {
                 wp_dir.clone()
             } else {
-                wp_dir.join(&info.file_name)
+                wp_dir.join(&file_name_str)
             };
 
             let thumb_path = [
-                info.thumbnail.as_str(),
-                info.preview.as_str(),
+                thumb_str.as_str(),
+                preview_str.as_str(),
                 "thumbnail.jpg",
                 "thumbnail.png",
                 "preview.gif",
@@ -205,14 +213,14 @@ pub fn load_library(settings_dir: Option<&str>) -> Vec<WallpaperItem> {
             items.push(WallpaperItem {
                 folder_name: folder_name.clone(),
                 dir: wp_dir,
-                title: if info.title.is_empty() {
+                title: if title_str.is_empty() {
                     folder_name
                 } else {
-                    info.title
+                    title_str
                 },
-                desc: info.desc,
-                author: info.author,
-                contact: info.contact,
+                desc: desc_str,
+                author: author_str,
+                contact: contact_str,
                 wp_type,
                 wp_type_label: type_name(wp_type),
                 category: type_category(wp_type),
@@ -222,7 +230,9 @@ pub fn load_library(settings_dir: Option<&str>) -> Vec<WallpaperItem> {
             });
         }
     }
+    // Deduplicate identical titles from repeated temp imports while keeping unique ones.
     items.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()));
+    items.dedup_by(|a, b| a.title.eq_ignore_ascii_case(&b.title));
     items
 }
 

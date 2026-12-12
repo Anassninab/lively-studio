@@ -205,16 +205,15 @@ impl eframe::App for LivelyStudioApp {
             }
         }
 
-        let poll_interval = if self
+        let quick = self
             .quick_refresh_until
             .map(|t| Instant::now() < t)
-            .unwrap_or(false)
-        {
-            0.35
-        } else {
-            2.0
-        };
+            .unwrap_or(false);
+        let poll_interval = if quick { 0.35 } else { 2.0 };
         if self.last_refresh.elapsed().as_secs_f32() > poll_interval {
+            if quick {
+                self.items = load_library(Some(&self.settings.wallpaper_dir));
+            }
             self.layout = load_layout();
             self.last_refresh = Instant::now();
         }

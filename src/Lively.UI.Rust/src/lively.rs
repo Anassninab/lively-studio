@@ -361,6 +361,40 @@ impl Default for LivelySettings {
     }
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct YoutubePrefs {
+    pub muted: bool,
+    pub quality: String,
+}
+
+impl Default for YoutubePrefs {
+    fn default() -> Self {
+        Self {
+            muted: true,
+            quality: "highest".to_string(),
+        }
+    }
+}
+
+pub fn load_youtube_prefs() -> YoutubePrefs {
+    let path = data_dir().join("youtube_prefs.json");
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+pub fn save_youtube_prefs(p: &YoutubePrefs) {
+    let path = data_dir().join("youtube_prefs.json");
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(text) = serde_json::to_string_pretty(p) {
+        let _ = std::fs::write(path, text);
+    }
+}
+
 pub fn load_settings() -> LivelySettings {
     let path = data_dir().join("Settings.json");
     if let Ok(text) = std::fs::read_to_string(&path) {

@@ -176,7 +176,21 @@ namespace Lively.Core.Suspend
 
             if (IsPauseRuleApp(hwnd))
             {
-                PauseWallpapers();
+                if (userSettings.Settings.DisplayPauseSettings == DisplayPause.perdisplay &&
+                    userSettings.Settings.WallpaperArrangement != WallpaperArrangement.span)
+                {
+                    foreach (var display in displayManager.DisplayMonitors)
+                    {
+                        if (foregroundDisplay.Equals(display))
+                            PauseWallpaper(display);
+                        else
+                            PlayWallpaper(display);
+                    }
+                }
+                else
+                {
+                    PauseWallpapers();
+                }
             }
             else if (isDesktop || !isValidWindow)
             {
@@ -224,7 +238,8 @@ namespace Lively.Core.Suspend
         private void EvaluatePlaybackByVisibleWindow(Func<DisplayMonitor, List<IntPtr>, bool> coverageCheck)
         {
             var windows = WindowUtil.GetVisibleTopLevelWindows();
-            if (windows.Exists(IsPauseRuleApp))
+            var effectiveDisplayPauseSetting = userSettings.Settings.DisplayPauseSettings;
+            if (effectiveDisplayPauseSetting == DisplayPause.all && windows.Exists(IsPauseRuleApp))
             {
                 PauseWallpapers();
                 return;
@@ -233,11 +248,6 @@ namespace Lively.Core.Suspend
             var monitorWindowsMap = windows
                 .GroupBy(hwnd => displayManager.GetDisplayMonitorFromHWnd(hwnd))
                 .ToDictionary(g => g.Key, g => g.ToList());
-            var effectiveDisplayPauseSetting = userSettings.Settings.WallpaperArrangement switch
-            {
-                WallpaperArrangement.duplicate => DisplayPause.all,
-                _ => userSettings.Settings.DisplayPauseSettings,
-            };
 
             switch (effectiveDisplayPauseSetting)
             {
@@ -347,7 +357,24 @@ namespace Lively.Core.Suspend
                     case NativeMethods.QUERY_USER_NOTIFICATION_STATE.QUNS_QUIET_TIME:
                         break;
                     case NativeMethods.QUERY_USER_NOTIFICATION_STATE.QUNS_RUNNING_D3D_FULL_SCREEN:
-                        PauseWallpapers();
+                        if (userSettings.Settings.DisplayPauseSettings == DisplayPause.perdisplay &&
+                            userSettings.Settings.WallpaperArrangement != WallpaperArrangement.span &&
+                            displayManager.IsMultiScreen())
+                        {
+                            var fgHwnd = NativeMethods.GetForegroundWindow();
+                            var fgDisplay = displayManager.GetDisplayMonitorFromHWnd(fgHwnd);
+                            foreach (var display in displayManager.DisplayMonitors)
+                            {
+                                if (fgDisplay != null && fgDisplay.Equals(display))
+                                    PauseWallpaper(display);
+                                else
+                                    PlayWallpaper(display);
+                            }
+                        }
+                        else
+                        {
+                            PauseWallpapers();
+                        }
                         return;
                 }
             }
@@ -357,6 +384,9 @@ namespace Lively.Core.Suspend
 
         private bool ShouldPauseWallpaper(DisplayMonitor display, List<IntPtr> windowsOnDisplay, Func<DisplayMonitor, List<IntPtr>, bool> coverageCheck)
         {
+            if (windowsOnDisplay.Exists(IsPauseRuleApp))
+                return true;
+
             var isFullScreenPause = userSettings.Settings.AppFullscreenPause == AppRules.pause;
             var isFocusedAppPause = userSettings.Settings.AppFocusPause == AppRules.pause;
             var isDesktop = windowsOnDisplay.Count == 0;

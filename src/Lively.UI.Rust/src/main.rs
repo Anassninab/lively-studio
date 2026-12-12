@@ -17,8 +17,9 @@ use eframe::egui::{
 use icons::{generate_app_icon, paint_brand_logo, paint_icon, VectorIcon};
 use lively::{
     apply_property_cli, data_dir, library_root, load_layout, load_library, load_properties,
-    load_settings, open_in_explorer, run_cmd, save_settings, LayoutEntry, LivelyProp,
-    LivelySettings, PropKind, WallpaperItem, WpCategory,
+    load_settings, load_youtube_prefs, open_in_explorer, run_cmd, save_settings,
+    save_youtube_prefs, LayoutEntry, LivelyProp, LivelySettings, PropKind, WallpaperItem,
+    WpCategory, YoutubePrefs,
 };
 use theme::{
     apply_theme, load_theme, resolve_palette, save_theme, ThemePalette, UiThemeConfig,
@@ -58,6 +59,7 @@ struct LivelyStudioApp {
     tab: NavTab,
     settings_tab: SettingsTab,
     settings: LivelySettings,
+    yt_prefs: YoutubePrefs,
     theme_cfg: UiThemeConfig,
     palette: ThemePalette,
     items: Vec<WallpaperItem>,
@@ -90,6 +92,7 @@ impl LivelyStudioApp {
         apply_theme(&cc.egui_ctx, &palette);
 
         let settings = load_settings();
+        let yt_prefs = load_youtube_prefs();
         let items = load_library(Some(&settings.wallpaper_dir));
         let layout = load_layout();
         let custom_input = settings.saved_url.clone();
@@ -98,6 +101,7 @@ impl LivelyStudioApp {
             tab: NavTab::Library,
             settings_tab: SettingsTab::Themes,
             settings,
+            yt_prefs,
             theme_cfg,
             palette,
             items,
@@ -1408,6 +1412,51 @@ impl LivelyStudioApp {
                             .hint_text(r"https://www.youtube.com/watch?v=... or https://...")
                             .desired_width((cw1 - 46.0).max(160.0)),
                     );
+                    ui.add_space(10.0);
+                    ui.horizontal(|ui| {
+                        let mut audio_on = !self.yt_prefs.muted;
+                        if modern_toggle(ui, ui.id().with("yt_url_audio"), &mut audio_on, pal) {
+                            self.yt_prefs.muted = !audio_on;
+                            save_youtube_prefs(&self.yt_prefs);
+                            self.notify(if audio_on {
+                                "YouTube audio enabled"
+                            } else {
+                                "YouTube audio muted"
+                            });
+                        }
+                        ui.label(
+                            RichText::new(if audio_on { "Audio ON" } else { "Muted" })
+                                .size(12.0)
+                                .color(pal.muted),
+                        );
+                        ui.add_space(12.0);
+                        ui.label(RichText::new("Quality:").size(12.0).color(pal.muted));
+                        egui::ComboBox::from_id_salt("yt_url_qual")
+                            .selected_text(match self.yt_prefs.quality.as_str() {
+                                "1080p" => "1080p",
+                                "1440p" => "2K (1440p)",
+                                "2160p" => "4K (2160p)",
+                                "auto" => "Auto",
+                                _ => "Highest",
+                            })
+                            .show_ui(ui, |ui| {
+                                for (k, lbl) in [
+                                    ("highest", "Highest Available"),
+                                    ("2160p", "4K (2160p)"),
+                                    ("1440p", "2K (1440p)"),
+                                    ("1080p", "1080p"),
+                                    ("auto", "Auto"),
+                                ] {
+                                    if ui
+                                        .selectable_label(self.yt_prefs.quality == k, lbl)
+                                        .clicked()
+                                    {
+                                        self.yt_prefs.quality = k.to_string();
+                                        save_youtube_prefs(&self.yt_prefs);
+                                    }
+                                }
+                            });
+                    });
                     ui.add_space(12.0);
                     ui.horizontal(|ui| {
                         if icon_pill_button(ui, VectorIcon::Play, "Apply URL", pal)
@@ -1945,6 +1994,68 @@ impl LivelyStudioApp {
             }
 
             if (sq.is_empty() && self.settings_tab == SettingsTab::Wallpaper) || !sq.is_empty() {
+                if matches(
+                    "YouTube Audio Mute Sound",
+                    "Play or mute audio on YouTube URL wallpapers",
+                ) {
+                    let mut yt_audio = !self.yt_prefs.muted;
+                    if setting_toggle_card(
+                        ui,
+                        VectorIcon::Speaker,
+                        "YouTube Wallpaper Audio",
+                        "Enable or mute audio when playing YouTube URL wallpapers",
+                        "st_yt_audio",
+                        &mut yt_audio,
+                        pal,
+                    ) {
+                        self.yt_prefs.muted = !yt_audio;
+                        save_youtube_prefs(&self.yt_prefs);
+                        self.notify(if yt_audio {
+                            "YouTube audio enabled (reload wallpaper to apply)"
+                        } else {
+                            "YouTube audio muted (reload wallpaper to apply)"
+                        });
+                    }
+                }
+                if matches(
+                    "YouTube Quality 4K 1080p Highest",
+                    "Resolution for YouTube URL wallpapers",
+                ) {
+                    let mut q_idx = match self.yt_prefs.quality.as_str() {
+                        "1080p" => 1,
+                        "1440p" => 2,
+                        "2160p" => 3,
+                        "auto" => 4,
+                        _ => 0,
+                    };
+                    if setting_combo_card(
+                        ui,
+                        VectorIcon::Sparkles,
+                        "YouTube Playback Quality",
+                        "Force the highest possible resolution on YouTube URL wallpapers",
+                        "st_yt_qual",
+                        &mut q_idx,
+                        &[
+                            "Highest Available",
+                            "1080p",
+                            "2K (1440p)",
+                            "4K (2160p)",
+                            "Auto",
+                        ],
+                        pal,
+                    ) {
+                        self.yt_prefs.quality = match q_idx {
+                            1 => "1080p",
+                            2 => "1440p",
+                            3 => "2160p",
+                            4 => "auto",
+                            _ => "highest",
+                        }
+                        .to_string();
+                        save_youtube_prefs(&self.yt_prefs);
+                        self.notify("YouTube quality saved (reload wallpaper to apply)");
+                    }
+                }
                 if matches("Wallpaper Scaling", "None Fill Uniform Uniform Fill Auto") {
                     changed |= setting_combo_card(
                         ui,

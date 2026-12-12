@@ -24,7 +24,7 @@ namespace Lively.Factories
             {
                 WallpaperArrangement.per => Path.Combine("PerScreen", $"Monitor_{display.Index}"),
                 WallpaperArrangement.span => "Span",
-                WallpaperArrangement.duplicate => "Duplicate",
+                WallpaperArrangement.duplicate => Path.Combine("Duplicate", $"Monitor_{display.Index}"),
                 _ => Path.Combine("PerScreen", $"Monitor_{display.Index}"),
             };
 

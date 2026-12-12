@@ -10,6 +10,7 @@ using Lively.Models.Message;
 using Lively.Player.WebView2.Extensions.WebView2;
 using Microsoft.Web.WebView2.Core;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -139,8 +140,12 @@ namespace Lively.Player.WebView2
             var webViewStartArgs =
                 // Allow media autoplay even if not muted.
                 "--autoplay-policy=no-user-gesture-required " +
-                // Disable SMTC.
-                "--disable-features=HardwareMediaKeyHandling ";
+                // Keep multi-monitor WorkerW wallpapers animating smoothly without Chromium occlusion throttling.
+                "--disable-backgrounding-occluded-windows " +
+                "--disable-renderer-backgrounding " +
+                "--disable-background-timer-throttling " +
+                // Disable SMTC and native window occlusion checks.
+                "--disable-features=HardwareMediaKeyHandling,CalculateNativeWinOcclusion ";
             CoreWebView2EnvironmentOptions options = new CoreWebView2EnvironmentOptions(webViewStartArgs);
             // WebView2 does not have in-memory mode, ref: https://github.com/MicrosoftEdge/WebView2Feedback/issues/3637
             // Custom user data folder, ref: https://docs.microsoft.com/en-us/microsoft-edge/webview2/concepts/user-data-folder
@@ -225,7 +230,12 @@ namespace Lively.Player.WebView2
                                         if (!headers.Contains("Referer"))
                                             headers.SetHeader("Referer", "https://localhost/");
                                     };
-                                    webView.CoreWebView2.Navigate($"https://www.youtube.com/embed/{id}?version=3&rel=0&autoplay=1&loop=1&controls=0&playlist={id}");
+                                    var (ytMuted, ytQuality) = ReadYoutubePrefs();
+                                    var vq = MapYoutubeQuality(ytQuality);
+                                    var muteFlag = ytMuted ? "1" : "0";
+                                    await webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(BuildYoutubeCleanScript(ytMuted, ytQuality));
+                                    webView.CoreWebView2.Navigate(
+                                        $"https://www.youtube.com/embed/{id}?version=3&rel=0&autoplay=1&loop=1&controls=0&showinfo=0&modestbranding=1&iv_load_policy=3&disablekb=1&fs=0&playsinline=1&mute={muteFlag}&vq={vq}&playlist={id}");
                                 }
                                 break;
                             case WebContentType.generic:
@@ -292,6 +302,194 @@ namespace Lively.Player.WebView2
             e.Cancel = true;
         }
 
+        private static (bool muted, string quality) ReadYoutubePrefs()
+        {
+            try
+            {
+                var path = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Lively Wallpaper",
+                    "youtube_prefs.json");
+                if (File.Exists(path))
+                {
+                    var obj = JObject.Parse(File.ReadAllText(path));
+                    var muted = obj["muted"]?.Value<bool>() ?? true;
+                    var quality = obj["quality"]?.Value<string>() ?? "highest";
+                    return (muted, quality);
+                }
+            }
+            catch { }
+            return (true, "highest");
+        }
+
+        private static string MapYoutubeQuality(string q)
+        {
+            switch (q)
+            {
+                case "1080p": return "hd1080";
+                case "1440p": return "hd1440";
+                case "2160p": return "hd2160";
+                case "auto": return "auto";
+                default: return "highres";
+            }
+        }
+
+        private static string BuildYoutubeCleanScript(bool muted, string quality)
+        {
+            var vq = MapYoutubeQuality(quality);
+            var mutedJs = muted ? "true" : "false";
+            return $@"
+(function() {{
+  if (window.__livelyStudioYtClean) return;
+  window.__livelyStudioYtClean = true;
+
+  const STYLE_ID = 'lively-studio-yt-clean';
+  const CSS = `
+    html, body, #player, #movie_player, .html5-video-player, .html5-video-container {{
+      width: 100% !important;
+      height: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+      background: #000 !important;
+    }}
+    video.html5-main-video, video {{
+      position: fixed !important;
+      left: 0 !important;
+      top: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      object-fit: cover !important;
+    }}
+    .ytp-chrome-top,
+    .ytp-chrome-bottom,
+    .ytp-chrome-controls,
+    .ytp-chrome-middle,
+    .ytp-gradient-top,
+    .ytp-gradient-bottom,
+    .ytp-pause-overlay,
+    .ytp-pause-overlay-container,
+    .ytp-watermark,
+    .ytp-youtube-button,
+    .ytp-title,
+    .ytp-title-link,
+    .ytp-title-text,
+    .ytp-share-button,
+    .ytp-watch-later-button,
+    .ytp-show-cards-title,
+    .ytp-impression-link,
+    .ytp-endscreen-content,
+    .ytp-ce-element,
+    .ytp-bezel,
+    .ytp-bezel-text-hide,
+    .ytp-spinner,
+    .ytp-contextmenu,
+    .ytp-cued-thumbnail-overlay,
+    .ytp-large-play-button,
+    .ytp-play-button,
+    .ytp-prev-button,
+    .ytp-next-button,
+    .ytp-overflow-button,
+    .ytp-player-content,
+    .ytp-caption-window-container,
+    .ytp-unmute,
+    .iv-branding,
+    .annotation,
+    .ytmA11yStylesHiddenButton,
+    .ytSpecButtonShapeNextHost,
+    [class*=""ytmVideoInfo""],
+    [class*=""ytwPlayerMiddleControls""],
+    [class*=""player-control""],
+    [class*=""ytmFullscreenRelatedVideos""],
+    [class*=""ytp-overlay""],
+    [class*=""ytp-pause-overlay""] {{
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }}
+  `;
+
+  function injectStyle() {{
+    const root = document.head || document.documentElement;
+    if (!root) return;
+    let s = document.getElementById(STYLE_ID);
+    if (!s) {{
+      s = document.createElement('style');
+      s.id = STYLE_ID;
+      s.textContent = CSS;
+      root.appendChild(s);
+    }} else if (s.textContent !== CSS) {{
+      s.textContent = CSS;
+    }}
+  }}
+
+  function hideOverlays() {{
+    const p = document.getElementById('movie_player') || document.querySelector('.html5-video-player');
+    if (p) {{
+      for (const child of p.children) {{
+        if (!child.classList.contains('html5-video-container')) {{
+          child.style.setProperty('opacity', '0', 'important');
+          child.style.setProperty('visibility', 'hidden', 'important');
+          child.style.setProperty('pointer-events', 'none', 'important');
+        }}
+      }}
+    }}
+  }}
+
+  function applyPrefs() {{
+    injectStyle();
+    hideOverlays();
+    const p = document.getElementById('movie_player') || document.querySelector('.html5-video-player');
+    if (p) {{
+      if (typeof p.getAvailableQualityLevels === 'function') {{
+        const levels = p.getAvailableQualityLevels() || [];
+        let target = '{vq}';
+        if (target === 'highres' && levels.length > 0) target = levels[0];
+        if (target !== 'auto') {{
+          if (typeof p.setPlaybackQualityRange === 'function') p.setPlaybackQualityRange(target, target);
+          if (typeof p.setPlaybackQuality === 'function') p.setPlaybackQuality(target);
+        }}
+      }}
+      if ({mutedJs} && typeof p.mute === 'function') p.mute();
+      if (!{mutedJs} && typeof p.unMute === 'function') p.unMute();
+    }}
+    const v = document.querySelector('video');
+    if (v) {{
+      v.muted = {mutedJs};
+      v.loop = true;
+      if (!v.__livelyLoopBound) {{
+        v.__livelyLoopBound = true;
+        v.addEventListener('ended', () => {{
+          v.currentTime = 0;
+          v.play().catch(() => {{}});
+        }});
+      }}
+      if (v.paused) v.play().catch(() => {{}});
+    }}
+  }}
+
+  if (document.readyState === 'loading') {{
+    document.addEventListener('DOMContentLoaded', applyPrefs);
+  }} else {{
+    applyPrefs();
+  }}
+  window.addEventListener('load', applyPrefs);
+  setTimeout(applyPrefs, 500);
+  setTimeout(applyPrefs, 1500);
+  setInterval(applyPrefs, 3000);
+}})();";
+        }
+
+        private async Task TryCleanYoutubeGui()
+        {
+            try
+            {
+                var (muted, quality) = ReadYoutubePrefs();
+                await webView.ExecuteScriptAsync(BuildYoutubeCleanScript(muted, quality));
+            }
+            catch { }
+        }
+
         private async void WebView_NavigationCompleted(object sender, CoreWebView2NavigationCompletedEventArgs e)
         {
             // Restore default.
@@ -313,6 +511,9 @@ namespace Lively.Player.WebView2
                     {
                         case WebContentType.shadertoy:
                             await webView.TryHideShaderToyGui();
+                            break;
+                        case WebContentType.youtube:
+                            await TryCleanYoutubeGui();
                             break;
                     }
                     break;

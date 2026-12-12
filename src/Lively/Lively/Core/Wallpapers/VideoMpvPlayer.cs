@@ -117,8 +117,8 @@ namespace Lively.Core.Wallpapers
             cmdArgs.Append("--no-osc ");
             // Alternative: --input-ipc-server=\\.\pipe\
             cmdArgs.Append("--input-ipc-server=" + ipcServerName + " ");
-            // High-quality scaling & D3D11 flip-model rendering for sharpness and low overhead
-            cmdArgs.Append("--vo=gpu-next --gpu-api=d3d11 --d3d11-flip=yes --vd-lavc-dr=yes ");
+            // High-quality scaling & D3D11 rendering without flip-model DWM stalls on multi-monitor child windows
+            cmdArgs.Append("--vo=gpu-next --gpu-api=d3d11 --d3d11-flip=no --vd-lavc-dr=yes ");
             cmdArgs.Append(model.LivelyInfo.Type == WallpaperType.gif
                 ? "--scale=nearest "
                 : "--scale=spline36 --cscale=spline36 --dscale=mitchell ");

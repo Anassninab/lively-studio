@@ -89,7 +89,14 @@ namespace Lively.Models
 
         public bool Equals(DisplayMonitor other)
         {
-            return other.DeviceId == this.DeviceId;
+            if (other is null)
+                return false;
+
+            return string.Equals(other.DeviceId, this.DeviceId, StringComparison.Ordinal);
         }
+
+        public override bool Equals(object obj) => Equals(obj as DisplayMonitor);
+
+        public override int GetHashCode() => (this.DeviceId ?? string.Empty).GetHashCode();
     }
 }

@@ -5,6 +5,7 @@
     <Title>Lively Studio</Title>
     <Product>Lively Studio</Product>
     <AssemblyTitle>Lively Studio</AssemblyTitle>
+    <Description>Lively Studio — Live Wallpaper Engine</Description>
     <TargetFramework>net9.0-windows10.0.18362.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <StartupObject></StartupObject>

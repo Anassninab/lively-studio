@@ -215,10 +215,7 @@ namespace Lively
                 }
             };
 
-            var appUpdater = Services.GetRequiredService<IAppUpdaterService>();
-            appUpdater.UpdateChecked += AppUpdateChecked;
-            _ = appUpdater.CheckUpdate(30 * 1000);
-            appUpdater.Start();
+            // Legacy upstream updater disabled — Lively Studio uses its built-in Rust auto-updater.
         }
 
         private IServiceProvider ConfigureServices()

@@ -1900,6 +1900,35 @@ impl LivelyStudioApp {
             }
 
             if (sq.is_empty() && self.settings_tab == SettingsTab::Performance) || !sq.is_empty() {
+                if matches(
+                    "Always Play Never Pause Multi Monitor Empty Screen",
+                    "Keep wallpapers playing on all screens even when apps or games are open",
+                ) {
+                    let mut always_play = self.settings.app_fullscreen_pause == 1
+                        && self.settings.app_focus_pause == 1
+                        && self.settings.display_pause_settings == 0;
+                    if setting_toggle_card(
+                        ui,
+                        VectorIcon::Play,
+                        "Always Play (Never Pause)",
+                        "Keep wallpapers playing on empty and secondary monitors when apps like Discord or games are open",
+                        "always_play_p",
+                        &mut always_play,
+                        pal,
+                    ) {
+                        if always_play {
+                            self.settings.app_fullscreen_pause = 1;
+                            self.settings.app_focus_pause = 1;
+                            self.settings.display_pause_settings = 0;
+                            self.notify("Always Play enabled — wallpapers stay active on all screens");
+                        } else {
+                            self.settings.app_fullscreen_pause = 0;
+                            self.settings.display_pause_settings = 0;
+                            self.notify("Fullscreen pause re-enabled (Per Display)");
+                        }
+                        changed = true;
+                    }
+                }
                 let rules = ["Pause", "Ignore", "Kill"];
                 if matches("Focused Application", "Rule when another window is focused") {
                     changed |= setting_combo_card(

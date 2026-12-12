@@ -782,9 +782,9 @@ namespace Lively.Player.WebView2
 
         private async Task HandleSuspend()
         {
-            SuspendRenderingSubProcess();
             if (!isPaused)
             {
+                SuspendRenderingSubProcess();
                 if (startArgs.PauseWebMedia || isVideoStream)
                     await webView.TryPauseMedia();
 
@@ -792,15 +792,15 @@ namespace Lively.Player.WebView2
                     await webView.ExecuteScriptFunctionAsync("livelyWallpaperPlaybackChanged",
                         JsonConvert.SerializeObject(new WallpaperPlaybackState() { IsPaused = true }),
                         Formatting.Indented);
+                isPaused = true;
             }
-            isPaused = true;
         }
 
         private async Task HandleResume()
         {
-            ResumeRenderingSubProcess();
             if (isPaused)
             {
+                ResumeRenderingSubProcess();
                 if (startArgs.PauseWebMedia || isVideoStream)
                     await webView.TryPlayMedia();
 
@@ -811,8 +811,8 @@ namespace Lively.Player.WebView2
 
                 if (startArgs.NowPlaying)
                     await webView.ExecuteScriptFunctionAsync("livelyCurrentTrack", JsonConvert.SerializeObject(nowPlayingService?.CurrentTrack, Formatting.Indented));
+                isPaused = false;
             }
-            isPaused = false;
         }
 
         private async Task RestoreLivelyProperties(string propertyPath)

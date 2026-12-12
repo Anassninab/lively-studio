@@ -338,3 +338,5 @@ ASALocalRun/
 # Lively Studio build artifacts
 .net472ref/
 src/Lively.UI.Rust/target/
+src/Lively.Setup/target/
+src/Lively.Setup/appicon.ico

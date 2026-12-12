@@ -127,21 +127,21 @@ pub fn spawn_download_and_apply(ctx: egui::Context, url: String) -> Receiver<Upd
 
         match out {
             Ok(o) if o.status.success() && tmp.exists() => {
-                if let Ok(cur_exe) = std::env::current_exe() {
-                    let cur_str = cur_exe.to_string_lossy().to_string();
-                    let script = format!(
-                        "ping 127.0.0.1 -n 2 > nul & move /Y \"{tmp_str}\" \"{cur_str}\" & start \"\" \"{cur_str}\""
-                    );
-                    let _ = Command::new("cmd.exe")
-                        .args(["/C", &script])
-                        .creation_flags(CREATE_NO_WINDOW)
-                        .spawn();
-                    std::process::exit(0);
-                } else {
-                    let _ = tx.send(UpdateStatus::Error(
-                        "Could not locate current executable".to_string(),
-                    ));
-                }
+                let install_dir = std::env::current_exe()
+                    .ok()
+                    .and_then(|p| {
+                        p.parent()
+                            .and_then(|p| p.parent())
+                            .and_then(|p| p.parent())
+                            .map(|p| p.to_path_buf())
+                    })
+                    .unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+                let dir_str = install_dir.to_string_lossy().to_string();
+                let _ = Command::new(&tmp_str)
+                    .args(["--silent", "--dir", &dir_str])
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .spawn();
+                std::process::exit(0);
             }
             Ok(_) => {
                 let _ = tx.send(UpdateStatus::Error(

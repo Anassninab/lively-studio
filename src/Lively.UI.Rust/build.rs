@@ -31,10 +31,10 @@ fn render_prism_rgba(size: usize, greyscale: bool) -> Vec<u8> {
     let mut rgba = vec![0u8; size * size * 4];
     let s = size as f32;
     let half = (s - 1.0) * 0.5;
-    let corner_r = s * 0.24;
-    let box_half = s * 0.43;
+    let corner_r = s * 0.22;
+    let box_half = s * 0.47;
     let border_w = (s * 0.055).max(1.2);
-    let leg_w = (s * 0.055).max(1.1);
+    let leg_w = (s * 0.062).max(1.2);
 
     let emerald = if greyscale {
         [170.0_f32, 170.0, 170.0]
@@ -163,8 +163,8 @@ fn build_ico(sizes: &[usize], greyscale: bool) -> Vec<u8> {
 }
 
 fn main() {
-    let ico = build_ico(&[16, 32, 48, 64], false);
-    let ico_grey = build_ico(&[16, 32, 48, 64], true);
+    let ico = build_ico(&[16, 32, 48, 64, 128, 256], false);
+    let ico_grey = build_ico(&[16, 32, 48, 64, 128, 256], true);
 
     let _ = std::fs::write("appicon.ico", &ico);
 

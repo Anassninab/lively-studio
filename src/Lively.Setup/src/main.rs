@@ -292,7 +292,7 @@ impl eframe::App for SetupApp {
                     paint_logo(ui.painter(), lr, accent, violet);
                     ui.add_space(6.0);
                     ui.vertical(|ui| {
-                        ui.label(RichText::new("Lively Studio v1.1").size(20.0).strong());
+                        ui.label(RichText::new("Lively Studio v1.2").size(20.0).strong());
                         ui.label(
                             RichText::new("Modern Rust Studio UI + GPU Live Wallpaper Engine")
                                 .size(12.5)

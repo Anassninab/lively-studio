@@ -87,7 +87,12 @@ pub fn spawn_check(ctx: egui::Context) -> Receiver<UpdateStatus> {
                             .iter()
                             .find(|a| {
                                 let n = a.name.to_lowercase();
-                                n.ends_with(".exe") || n.ends_with(".zip")
+                                n.ends_with(".exe") && n.contains("setup")
+                            })
+                            .or_else(|| {
+                                rel.assets
+                                    .iter()
+                                    .find(|a| a.name.to_lowercase().ends_with(".exe"))
                             })
                             .map(|a| a.browser_download_url.clone());
                         UpdateStatus::Available(ReleaseInfo {
@@ -127,6 +132,18 @@ pub fn spawn_download_and_apply(ctx: egui::Context, url: String) -> Receiver<Upd
 
         match out {
             Ok(o) if o.status.success() && tmp.exists() => {
+                // Verify downloaded file is a valid Windows PE executable (MZ header)
+                let is_pe = std::fs::read(&tmp)
+                    .map(|bytes| bytes.len() >= 2 && bytes[0] == b'M' && bytes[1] == b'Z')
+                    .unwrap_or(false);
+                if !is_pe {
+                    let _ = std::fs::remove_file(&tmp);
+                    let _ = tx.send(UpdateStatus::Error(
+                        "Downloaded update is not a valid Windows executable".to_string(),
+                    ));
+                    ctx.request_repaint();
+                    return;
+                }
                 let install_dir = std::env::current_exe()
                     .ok()
                     .and_then(|p| {
